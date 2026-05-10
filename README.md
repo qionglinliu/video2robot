@@ -122,24 +122,9 @@ conda run -n phmr_pt2.6 python -m pip install -r requirements.txt
 
 ## 5. 模型与数据准备（重点）
 
-PromptHMR / GMR 运行依赖一组模型文件，尤其是：
+PromptHMR / GMR 运行依赖一组模型、权重和预编译 wheel。官方脚本优先，Google Drive 限流时可以按下面的表格手动下载。
 
-- SMPL-X:
-  - `third_party/PromptHMR/data/body_models/smplx/SMPLX_NEUTRAL.npz`
-- SMPL:
-  - `third_party/PromptHMR/data/body_models/smpl/SMPL_NEUTRAL.pkl`
-  - `third_party/PromptHMR/data/body_models/smpl/SMPL_FEMALE.pkl`
-  - `third_party/PromptHMR/data/body_models/smpl/SMPL_MALE.pkl`
-- PromptHMR checkpoints:
-  - `.../data/pretrain/phmr/checkpoint.ckpt`
-  - `.../data/pretrain/phmr/config.yaml`
-  - `.../data/pretrain/phmr_vid/prhmr_release_002.ckpt`
-  - `.../data/pretrain/phmr_vid/prhmr_release_002.yaml`
-- 其它关键权重：
-  - `.../data/pretrain/sam2_ckpts/sam2_hiera_tiny.pt`
-  - `.../data/pretrain/sam2_ckpts/keypoint_rcnn_5ad38f.pkl`
-  - `.../data/pretrain/vitpose-h-coco_25.pth`
-  - `.../data/body_models/smplx2smpl_joints.npy`
+下面表格中的 `data/...` 路径均相对于 `third_party/PromptHMR/`。
 
 ### 5.1 官方脚本下载（优先）
 
@@ -149,11 +134,84 @@ conda run -n phmr_pt2.6 bash scripts/fetch_smplx.sh
 conda run -n phmr_pt2.6 bash scripts/fetch_data.sh
 ```
 
-### 5.2 如果 Google Drive 限流
+`fetch_smplx.sh` 会要求你登录 SMPL / SMPL-X 官网账号；这些人体模型文件不是公开 Google Drive 文件，需要按官方许可下载。
 
-可手工下载并拷贝到对应目录（常见于 `Too many users`）。
+### 5.2 SMPL / SMPL-X 人体模型
 
----
+| 目标路径 | 下载入口 | 说明 |
+| --- | --- | --- |
+| `data/body_models/smplx/SMPLX_NEUTRAL.npz` | [SMPL-X 官网](https://smpl-x.is.tue.mpg.de) / [PromptHMR slim neutral Google Drive](https://drive.google.com/file/d/1v9Qy7ZXWcTM8_a9K2nSLyyVrJMFYcUOk/view?usp=sharing) | PromptHMR 会读取这个文件名；本仓库实测可用 `SMPLX_neutral_array_f32_slim.npz` 并软链接为 `SMPLX_NEUTRAL.npz`。 |
+| `data/body_models/smpl/SMPL_NEUTRAL.pkl` | [SMPL 官网](https://smpl.is.tue.mpg.de) | 下载 `SMPL_python_v.1.1.0.zip` 后由脚本重命名得到。 |
+| `data/body_models/smpl/SMPL_FEMALE.pkl` | [SMPL 官网](https://smpl.is.tue.mpg.de) | 同上。 |
+| `data/body_models/smpl/SMPL_MALE.pkl` | [SMPL 官网](https://smpl.is.tue.mpg.de) | 同上。 |
+| `data/body_models/J_regressor_h36m.npy` | [Google Drive](https://drive.google.com/file/d/1gfJohwV63O9cvCo9oHWtQgilEqoBBsg1/view?usp=sharing) | PromptHMR supplementary body model file。 |
+| `data/body_models/smpl_mean_params.npz` | [Google Drive](https://drive.google.com/file/d/1O1--UkEFxCH8IwsYecdFuhjSVH0LlA7x/view?usp=sharing) | PromptHMR supplementary body model file。 |
+| `data/body_models/smplx2smpl_joints.npy` | [Google Drive](https://drive.google.com/file/d/14wB62zX-OMF98xQegYsKEEi84W8gA9D0/view?usp=sharing) | SMPL-X 到 SMPL joints 转换所需。 |
+| `data/body_models/smplx2smpl.pkl` | [Google Drive](https://drive.google.com/file/d/1B9LtDH_mMWJZn5P2QnG_3PeQtHSIKOPg/view?usp=sharing) | SMPL-X 到 SMPL mesh 转换所需。 |
+| Supplementary folder | [Google Drive folder](https://drive.google.com/drive/folders/1JU7CuU2rKkwD7WWjvSZJKpQFFk_Z6NL7?usp=share_link) | 上面 4 个 supplementary 文件的文件夹入口。 |
+
+如果你下载到的文件名是 `SMPLX_neutral_array_f32_slim.npz`，可以这样建立兼容文件名：
+
+```bash
+cd third_party/PromptHMR
+mkdir -p data/body_models/smplx
+ln -sf SMPLX_neutral_array_f32_slim.npz data/body_models/smplx/SMPLX_NEUTRAL.npz
+```
+
+### 5.3 PromptHMR 权重
+
+| 目标路径 | Google Drive | 说明 |
+| --- | --- | --- |
+| `data/pretrain/phmr/checkpoint.ckpt` | [Google Drive](https://drive.google.com/file/d/1uQwMCkkqtyQIwuBeWwE83XcOlISKbTHB/view?usp=sharing) | PromptHMR base checkpoint。 |
+| `data/pretrain/phmr/config.yaml` | [Google Drive](https://drive.google.com/file/d/1P3EEmBDeRRORhBkUhwPZclZxd7U3Z-yo/view?usp=sharing) | PromptHMR base config。 |
+| `data/pretrain/phmr_vid/prhmr_release_002.ckpt` | [Google Drive](https://drive.google.com/file/d/1ArARc4hMpxSSZc0r6JIpXPFkzR6c8uEB/view?usp=sharing) | PromptHMR video checkpoint。 |
+| `data/pretrain/phmr_vid/prhmr_release_002.yaml` | [Google Drive](https://drive.google.com/file/d/1t282bZ_VmTSmB4GnivJRyVhLIsvhyscx/view?usp=sharing) | PromptHMR video config。 |
+| PromptHMR base folder | [Google Drive folder](https://drive.google.com/drive/folders/1EQ7arZz135T-WpxkS_K1R_hjZp3prh-y?usp=share_link) | `checkpoint.ckpt` + `config.yaml`。 |
+| PromptHMR video folder | [Google Drive folder](https://drive.google.com/drive/folders/18SywG7Fc_iTfVNaikjHAZmy-A9I85eKv?usp=sharing) | `prhmr_release_002.*`。 |
+| BEDLAM2 optional checkpoints | [Google Drive folder](https://drive.google.com/drive/folders/1V2q1lWTba5hOcT-bEDTv6Cxx3fbltJyg?usp=sharing) | PromptHMR 官方可选 BEDLAM2 权重；默认流程不强制需要。 |
+
+### 5.4 检测、分割、相机、关键点权重
+
+| 目标路径 | 下载链接 | 说明 |
+| --- | --- | --- |
+| `data/pretrain/sam2_ckpts/keypoint_rcnn_5ad38f.pkl` | [Google Drive](https://drive.google.com/file/d/1KyOwvTE51wel2t-eKnBKdUGju_jHaMpN/view?usp=sharing) | Detectron2 keypoint R-CNN 权重。 |
+| `data/pretrain/sam2_ckpts/sam2_hiera_tiny.pt` | [Google Drive](https://drive.google.com/file/d/1WndLgBhxrB3JIo9Zp2hZqqEUEedJ8VSe/view?usp=sharing) | SAM2 tiny checkpoint。 |
+| `data/pretrain/keypoint_rcnn_5ad38f.pkl` | [Google Drive](https://drive.google.com/file/d/1KyOwvTE51wel2t-eKnBKdUGju_jHaMpN/view?usp=sharing) | 兼容旧路径；通常可与 `sam2_ckpts/` 下文件相同。 |
+| `data/pretrain/camcalib_sa_biased_l2.ckpt` | [Google Drive](https://drive.google.com/file/d/1t4tO0OM5s8XDvAzPW-5HaOkQuV3dHBdO/view?usp=sharing) | Camera calibration checkpoint。 |
+| `data/pretrain/droidcalib.pth` | [Google Drive](https://drive.google.com/file/d/14hgb59Jk2Pvfiqy4nntE7dUrcKgFmKSj/view?usp=sharing) | DROID calibration checkpoint。 |
+| `data/pretrain/vitpose-h-coco_25.pth` | [Google Drive](https://drive.google.com/file/d/1ZprPoNXe_f9a9flr0RhS3XCJBfqhFSeE/view?usp=sharing) | ViTPose H COCO 25 checkpoint。 |
+| `data/pretrain/sam_vit_h_4b8939.pth` | [Meta official URL](https://dl.fbaipublicfiles.com/segment_anything/sam_vit_h_4b8939.pth) | SAM ViT-H checkpoint；官方脚本用 Meta 直链，不是 Google Drive。 |
+| Third-party checkpoints folder | [Google Drive folder](https://drive.google.com/drive/folders/1OKhTdL1QVFH3f4hbIEa7jLANx4azuPi1?usp=sharing) | `keypoint_rcnn_5ad38f.pkl` + `sam2_hiera_tiny.pt`。 |
+
+### 5.5 PromptHMR 预编译 wheels（world-video 必需）
+
+如果执行 `bash scripts/install.sh --pt_version=2.6 --world-video=true`，脚本会从下面的 Google Drive 文件夹下载 Python 3.12 / Torch 2.6 对应 wheel：
+
+| 文件 | Google Drive |
+| --- | --- |
+| `data/wheels/detectron2-0.9-cp312-cp312-linux_x86_64.whl` | [Google Drive](https://drive.google.com/file/d/1dw0iRhrygTmJjdXIMfXoUg310L2BB29Z/view?usp=sharing) |
+| `data/wheels/droid_backends_intr-0.4-cp312-cp312-linux_x86_64.whl` | [Google Drive](https://drive.google.com/file/d/1Chgk-vVC9EVo9L7h-TsOYlpTZ6RIZEiT/view?usp=sharing) |
+| `data/wheels/gloss_rs-0.6.0-cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl` | [Google Drive](https://drive.google.com/file/d/1Q6H1RmA7zakUTDcF5uSZnnIKr4DY8pq3/view?usp=sharing) |
+| `data/wheels/gloss-0.5.0-cp38-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.whl` | [Google Drive](https://drive.google.com/file/d/1ufgMRHdFI70EXP_ooGg6h6wIjMR21rRU/view?usp=sharing) |
+| `data/wheels/lietorch-0.4-cp312-cp312-linux_x86_64.whl` | [Google Drive](https://drive.google.com/file/d/1M7PJT6-00BRLuzcaJUflFT0mTHGdITEb/view?usp=sharing) |
+| `data/wheels/sam2-1.6-cp312-cp312-linux_x86_64.whl` | [Google Drive](https://drive.google.com/file/d/1BaMz1U-mOIdr2gq04QKs7oGjEdNeqBen/view?usp=sharing) |
+| Python 3.12 wheels folder | [Google Drive folder](https://drive.google.com/drive/folders/151gPvMaUWok_pDQT6h8Rpvk_rCcKvcWZ?usp=sharing) |
+| Python 3.11 / Torch 2.4 wheels folder | [Google Drive folder](https://drive.google.com/drive/folders/1IXyhVqL25ofI-tYqyUZCqF-h4V20795H?usp=sharing) |
+
+### 5.6 可选数据
+
+| 内容 | Google Drive | 说明 |
+| --- | --- | --- |
+| Evaluation annotations | [Google Drive folder](https://drive.google.com/drive/folders/1JKGXTDGaSpJ1Cp-_ikLMsw7MO7OyymIe?usp=share_link) | 仅评测需要，正常 Web/CLI 推理不强制。 |
+| PromptHMR examples | [Google Drive folder](https://drive.google.com/drive/folders/1uhy_8rCjOELqR9G5BXBKu0-cnQOSHFkD?usp=sharing) | 官方示例视频。 |
+
+### 5.7 如果 Google Drive 限流
+
+常见报错是 `Too many users have viewed or downloaded this file recently`。处理方式：
+
+1. 优先用浏览器打开上表里的单文件链接，手动下载到 `~/Downloads`。
+2. 按“目标路径”拷贝到 `third_party/PromptHMR/data/...`。
+3. 文件名必须和表格里的目标文件名一致。
 
 ## 6. 可选 API Key（仅文本生成视频时需要）
 
@@ -323,17 +381,39 @@ Google Drive 限流，改为浏览器手动下载并拷贝到目标路径。
 
 ---
 
-## 12. License
+## 12. License 许可
 
-本仓库代码受第三方依赖许可证影响：
+This project depends on third-party libraries with their own licenses.
 
-- GMR: MIT
-- PromptHMR: 非商业科研用途限制（请务必阅读其许可证）
+该项目依赖于拥有自身许可的第三方库：
+
+- **video2robot core code**: MIT License. See [`LICENSE`](LICENSE).
+- **GMR**: MIT License. See [`third_party/GMR/LICENSE`](third_party/GMR/LICENSE).
+- **PromptHMR**: Non-Commercial Scientific Research Use Only. See [`third_party/PromptHMR/LICENSE`](third_party/PromptHMR/LICENSE).
+
+Please review all licenses before use.
+
+请在使用前仔细阅读相关许可证。
+
+> The core video2robot code is MIT-licensed, but using this repository end-to-end with PromptHMR inherits PromptHMR's **Non-Commercial Scientific Research Use Only** restriction. Commercial use requires obtaining appropriate permission from the PromptHMR authors.
+>
+> video2robot 的核心代码是 MIT 许可；但端到端使用本仓库时，如果包含 PromptHMR，则需要遵守 PromptHMR 的 **仅限非商业科学研究用途** 限制。商业用途需要获得 PromptHMR 作者的适当许可。
 
 ---
 
-## 13. 致谢
+## 13. Acknowledgements 致谢
 
-- PromptHMR
-- GMR
-- 及相关开源社区贡献者
+This project builds upon the following excellent open source projects:
+
+该项目建立在以下优秀的开源项目基础上：
+
+- [video2robot](https://github.com/qionglinliu/video2robot.git): this intranet workstation edition / 本项目当前维护仓库。
+- [AIM-Intelligence/video2robot](https://github.com/AIM-Intelligence/video2robot): original video-to-robot project foundation / 原始 video2robot 项目基础。
+- [PromptHMR](https://github.com/taeyoun811/PromptHMR): 3D human mesh recovery from video / 从视频中恢复 3D 人体网格。
+- [GMR](https://github.com/taeyoun811/GMR): general motion retargeting framework / 通用运动重定向框架。
+- [viser](https://github.com/nerfstudio-project/viser): interactive 3D visualization / 交互式 3D 可视化。
+- Detectron2, SAM/SAM2, DROID-SLAM, Metric3D, ViTPose, SPEC and the related open-source communities.
+
+Thanks to the authors and communities behind these projects.
+
+感谢这些项目背后的作者与开源社区。
