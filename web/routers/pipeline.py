@@ -1,17 +1,17 @@
 """Pipeline execution API."""
 
-import asyncio
+import os
 from pathlib import Path
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, BackgroundTasks
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 import sys
 sys.path.insert(0, str(Path(__file__).parent.parent.parent))
 
 from video2robot.config import DATA_DIR
-from ..tasks import task_manager, TaskType
+from ..tasks import task_manager
 
 router = APIRouter()
 
@@ -21,7 +21,7 @@ class GenerateVideoRequest(BaseModel):
     project: str
     action: Optional[str] = None
     raw_prompt: Optional[str] = None
-    model: str = "veo-3.1-fast"  # veo-3.1-fast, veo-3.1, veo-3.0-fast, veo-3.0, veo-2.0, sora, sora-pro
+    model: str = "veo-3.1-fast"  # veo*, sora*, seedance*
     duration: int = 8
 
 
@@ -50,22 +50,51 @@ class RunPipelineRequest(BaseModel):
     static_camera: bool = False
 
 
+@router.get("/providers")
+async def list_video_providers():
+    """List video generation providers available to the web UI."""
+    return {
+        "models": [
+            {"value": "veo-3.1-fast", "label": "Veo 3.1 Fast", "provider": "Google"},
+            {"value": "veo-3.1", "label": "Veo 3.1", "provider": "Google"},
+            {"value": "veo-3.0-fast", "label": "Veo 3.0 Fast", "provider": "Google"},
+            {"value": "veo-3.0", "label": "Veo 3.0", "provider": "Google"},
+            {"value": "veo-2.0", "label": "Veo 2.0", "provider": "Google"},
+            {"value": "sora", "label": "Sora", "provider": "OpenAI"},
+            {"value": "sora-pro", "label": "Sora Pro", "provider": "OpenAI"},
+            {
+                "value": "seedance",
+                "label": "火山方舟 / Seedance",
+                "provider": "Volcengine",
+                "enabled": False,
+                "reason": (
+                    "Set ARK_API_KEY first"
+                    if not os.environ.get("ARK_API_KEY")
+                    else "Seedance API wiring is pending official endpoint access"
+                ),
+            },
+        ],
+        "ark_configured": bool(os.environ.get("ARK_API_KEY")),
+    }
+
+
 @router.post("/generate-video")
-async def generate_video(request: GenerateVideoRequest, background_tasks: BackgroundTasks):
+async def generate_video(request: GenerateVideoRequest):
     """Start video generation task."""
     if not request.action and not request.raw_prompt:
         raise HTTPException(status_code=400, detail="Either action or raw_prompt is required")
+    if request.model.startswith("seedance"):
+        raise HTTPException(
+            status_code=400,
+            detail="Seedance provider is prepared as a placeholder; wire the official Ark API before use.",
+        )
     
     # Create project dir if needed
     project_dir = DATA_DIR / request.project
     project_dir.mkdir(parents=True, exist_ok=True)
     
-    # Create and start task
-    task = task_manager.create_task(TaskType.GENERATE_VIDEO, request.project)
-    
-    background_tasks.add_task(
-        task_manager.run_generate_video,
-        task,
+    task = await task_manager.enqueue_generate_video(
+        project=request.project,
         action=request.action,
         raw_prompt=request.raw_prompt,
         model=request.model,
@@ -76,7 +105,7 @@ async def generate_video(request: GenerateVideoRequest, background_tasks: Backgr
 
 
 @router.post("/extract-pose")
-async def extract_pose(request: ExtractPoseRequest, background_tasks: BackgroundTasks):
+async def extract_pose(request: ExtractPoseRequest):
     """Start pose extraction task."""
     project_dir = DATA_DIR / request.project
     
@@ -86,11 +115,8 @@ async def extract_pose(request: ExtractPoseRequest, background_tasks: Background
     if not (project_dir / "original.mp4").exists():
         raise HTTPException(status_code=400, detail="Video not found. Upload or generate video first.")
     
-    task = task_manager.create_task(TaskType.EXTRACT_POSE, request.project)
-    
-    background_tasks.add_task(
-        task_manager.run_extract_pose,
-        task,
+    task = await task_manager.enqueue_extract_pose(
+        project=request.project,
         static_camera=request.static_camera,
     )
     
@@ -98,7 +124,7 @@ async def extract_pose(request: ExtractPoseRequest, background_tasks: Background
 
 
 @router.post("/retarget")
-async def retarget(request: RetargetRequest, background_tasks: BackgroundTasks):
+async def retarget(request: RetargetRequest):
     """Start robot retargeting task."""
     project_dir = DATA_DIR / request.project
     
@@ -110,11 +136,8 @@ async def retarget(request: RetargetRequest, background_tasks: BackgroundTasks):
     if not has_pose:
         raise HTTPException(status_code=400, detail="Pose data not found. Extract pose first.")
     
-    task = task_manager.create_task(TaskType.RETARGET, request.project)
-    
-    background_tasks.add_task(
-        task_manager.run_retarget,
-        task,
+    task = await task_manager.enqueue_retarget(
+        project=request.project,
         robot_type=request.robot_type,
         all_tracks=request.all_tracks,
     )

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Generate video using Google Veo or OpenAI Sora
+Generate video using Google Veo, OpenAI Sora, or domestic provider adapters
 
 Usage:
     # With action (uses BASE_PROMPT template for robot retargeting)
@@ -32,13 +32,13 @@ from video2robot.utils import ensure_project_dir
 
 def main():
     parser = argparse.ArgumentParser(
-        description="Generate video using Veo or Sora",
+        description="Generate video using Veo, Sora, or Seedance",
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
 
     # Model selection
     parser.add_argument("--model", "-m", default="veo",
-                        choices=["veo", "sora", "sora-pro"],
+                        choices=["veo", "sora", "sora-pro", "seedance"],
                         help="Video generation model (default: veo)")
 
     # Prompt options (mutually exclusive)
@@ -97,6 +97,8 @@ def main():
     if args.model in ("sora", "sora-pro"):
         provider = "sora"
         sora_model_id = "sora-2-pro" if args.model == "sora-pro" else "sora-2"
+    elif args.model == "seedance":
+        provider = "seedance"
     else:
         provider = "veo"
 
@@ -120,6 +122,27 @@ def main():
             "sora": {
                 "model_id": sora_model_id,
                 "size": args.size,
+                "duration_seconds": args.duration,
+            },
+        }
+    elif provider == "seedance":
+        from video2robot.video import ArkSeedanceClient
+        client = ArkSeedanceClient()
+        client.generate(
+            prompt=final_prompt,
+            output_path=str(output_path),
+            duration_seconds=args.duration,
+            aspect_ratio=args.aspect_ratio,
+        )
+        metadata = {
+            "created_at": datetime.now().isoformat(),
+            "action": action_text,
+            "prompt": final_prompt,
+            "model": args.model,
+            "provider": "seedance",
+            "seedance": {
+                "model_id": client.model_id,
+                "aspect_ratio": args.aspect_ratio,
                 "duration_seconds": args.duration,
             },
         }

@@ -2,8 +2,8 @@
 
 import asyncio
 import re
-import subprocess
 import uuid
+import os
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import Enum
@@ -14,6 +14,9 @@ import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from video2robot.config import PROJECT_ROOT
+
+DEFAULT_PHMR_ENV = os.environ.get("VIDEO2ROBOT_PHMR_ENV", "phmr_pt2.6")
+DEFAULT_GMR_ENV = os.environ.get("VIDEO2ROBOT_GMR_ENV", "gmr")
 
 
 class TaskStatus(str, Enum):
@@ -52,6 +55,8 @@ class Task:
     created_at: datetime = field(default_factory=datetime.now)
     started_at: Optional[datetime] = None
     completed_at: Optional[datetime] = None
+    queued_at: datetime = field(default_factory=datetime.now)
+    queue_position: Optional[int] = None
 
     def to_dict(self) -> dict:
         return {
@@ -71,6 +76,8 @@ class Task:
             "created_at": self.created_at.isoformat(),
             "started_at": self.started_at.isoformat() if self.started_at else None,
             "completed_at": self.completed_at.isoformat() if self.completed_at else None,
+            "queued_at": self.queued_at.isoformat(),
+            "queue_position": self.queue_position,
         }
 
 
@@ -84,6 +91,10 @@ class TaskManager:
     def __init__(self):
         self.tasks: dict[str, Task] = {}
         self._running_processes: dict[str, asyncio.subprocess.Process] = {}
+        self._queue: list[tuple[Task, str, dict]] = []
+        self._queue_lock = asyncio.Lock()
+        self._worker_task: Optional[asyncio.Task] = None
+        self._current_task: Optional[Task] = None
     
     def create_task(self, task_type: TaskType, project: str) -> Task:
         """Create a new task."""
@@ -98,10 +109,125 @@ class TaskManager:
     
     def list_tasks(self, project: Optional[str] = None) -> list[Task]:
         """List all tasks, optionally filtered by project."""
+        self._refresh_queue_positions()
         tasks = list(self.tasks.values())
         if project:
             tasks = [t for t in tasks if t.project == project]
         return sorted(tasks, key=lambda t: t.created_at, reverse=True)
+
+    def _refresh_queue_positions(self) -> None:
+        """Refresh queue positions exposed through task.to_dict()."""
+        for task in self.tasks.values():
+            task.queue_position = None
+        for index, (task, _runner, _kwargs) in enumerate(self._queue, start=1):
+            if task.status == TaskStatus.PENDING:
+                task.queue_position = index
+
+    def _ensure_worker(self) -> None:
+        """Start the queue worker on the active event loop."""
+        if self._worker_task is None or self._worker_task.done():
+            self._worker_task = asyncio.create_task(self._worker_loop())
+
+    async def _enqueue(self, task: Task, runner: str, kwargs: dict) -> Task:
+        """Add a task to the single-GPU work queue."""
+        async with self._queue_lock:
+            self._queue.append((task, runner, kwargs))
+            self._refresh_queue_positions()
+            self._ensure_worker()
+        return task
+
+    async def enqueue_generate_video(
+        self,
+        *,
+        project: str,
+        action: Optional[str] = None,
+        raw_prompt: Optional[str] = None,
+        model: str = "veo-3.1-fast",
+        duration: int = 8,
+    ) -> Task:
+        task = self.create_task(TaskType.GENERATE_VIDEO, project)
+        task.message = "Queued for video generation"
+        return await self._enqueue(
+            task,
+            "generate_video",
+            {
+                "action": action,
+                "raw_prompt": raw_prompt,
+                "model": model,
+                "duration": duration,
+            },
+        )
+
+    async def enqueue_extract_pose(
+        self,
+        *,
+        project: str,
+        static_camera: bool = False,
+    ) -> Task:
+        task = self.create_task(TaskType.EXTRACT_POSE, project)
+        task.message = "Queued for pose extraction"
+        return await self._enqueue(task, "extract_pose", {"static_camera": static_camera})
+
+    async def enqueue_retarget(
+        self,
+        *,
+        project: str,
+        robot_type: str = "unitree_g1",
+        all_tracks: bool = True,
+    ) -> Task:
+        task = self.create_task(TaskType.RETARGET, project)
+        task.message = "Queued for robot retargeting"
+        return await self._enqueue(
+            task,
+            "retarget",
+            {"robot_type": robot_type, "all_tracks": all_tracks},
+        )
+
+    async def _worker_loop(self) -> None:
+        """Run queued GPU-heavy tasks one at a time."""
+        while True:
+            async with self._queue_lock:
+                if not self._queue:
+                    self._current_task = None
+                    self._refresh_queue_positions()
+                    return
+                task, runner, kwargs = self._queue.pop(0)
+                self._current_task = task
+                self._refresh_queue_positions()
+
+            try:
+                if runner == "generate_video":
+                    await self.run_generate_video(task, **kwargs)
+                elif runner == "extract_pose":
+                    await self.run_extract_pose(task, **kwargs)
+                elif runner == "retarget":
+                    await self.run_retarget(task, **kwargs)
+                else:
+                    task.status = TaskStatus.FAILED
+                    task.error = f"Unknown task runner: {runner}"
+                    task.completed_at = datetime.now()
+            finally:
+                async with self._queue_lock:
+                    if self._current_task is task:
+                        self._current_task = None
+                    self._refresh_queue_positions()
+
+    async def queue_status(self) -> dict:
+        """Return current queue state for the web UI."""
+        async with self._queue_lock:
+            self._refresh_queue_positions()
+            waiting = [task.to_dict() for task, _runner, _kwargs in self._queue]
+            running = self._current_task.to_dict() if self._current_task else None
+        recent = [
+            task.to_dict()
+            for task in sorted(self.tasks.values(), key=lambda t: t.created_at, reverse=True)[:25]
+        ]
+        return {
+            "running": running,
+            "waiting": waiting,
+            "recent": recent,
+            "waiting_count": len(waiting),
+        }
     
     def _enter_stage(
         self,
@@ -216,7 +342,7 @@ class TaskManager:
         raw_prompt: Optional[str] = None,
         model: str = "veo-3.1-fast",
         duration: int = 8,
-        phmr_env: str = "phmr",
+        phmr_env: str = DEFAULT_PHMR_ENV,
     ):
         """Run video generation."""
         task.status = TaskStatus.RUNNING
@@ -402,7 +528,7 @@ class TaskManager:
         self,
         task: Task,
         static_camera: bool = False,
-        phmr_env: str = "phmr",
+        phmr_env: str = DEFAULT_PHMR_ENV,
     ):
         """Run pose extraction."""
         task.status = TaskStatus.RUNNING
@@ -515,7 +641,7 @@ class TaskManager:
         self,
         task: Task,
         robot_type: str = "unitree_g1",
-        gmr_env: str = "gmr",
+        gmr_env: str = DEFAULT_GMR_ENV,
         all_tracks: bool = True,
     ):
         """Run robot retargeting."""

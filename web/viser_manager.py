@@ -3,6 +3,7 @@
 import asyncio
 import socket
 import uuid
+import os
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -12,6 +13,8 @@ import sys
 sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from video2robot.config import PROJECT_ROOT, DATA_DIR
+
+DEFAULT_PHMR_ENV = os.environ.get("VIDEO2ROBOT_PHMR_ENV", "phmr_pt2.6")
 
 
 @dataclass
@@ -89,7 +92,7 @@ class ViserManager:
         *,
         all_tracks: bool = True,
         twist: bool = False,
-        phmr_env: str = "phmr",
+        phmr_env: str = DEFAULT_PHMR_ENV,
     ) -> ViserSession:
         """Start viser for a project (non-blocking)."""
         async with self._lock:

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>video2robot Login</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body class="login-page">
+    <main class="login-shell">
+        <section class="login-card">
+            <div>
+                <p class="eyebrow">INTRANET WORKSTATION</p>
+                <h1>video2robot</h1>
+                <p class="muted">输入共享密码后进入内网处理工作台。</p>
+            </div>
+            <form id="login-form" class="login-form">
+                <label for="password">Access Password</label>
+                <input id="password" name="password" type="password" autocomplete="current-password" autofocus>
+                <button type="submit">Login</button>
+                <p id="login-error" class="form-error"></p>
+            </form>
+        </section>
+    </main>
+    <script>
+        document.getElementById('login-form').addEventListener('submit', async (event) => {
+            event.preventDefault();
+            const error = document.getElementById('login-error');
+            error.textContent = '';
+            const password = document.getElementById('password').value;
+            const response = await fetch('/api/auth/login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ password }),
+            });
+            if (response.ok) {
+                window.location.href = '/';
+                return;
+            }
+            error.textContent = '密码不正确';
+        });
+    </script>
+</body>
+</html>

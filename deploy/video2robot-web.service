@@ -1,0 +1,17 @@
+[Unit]
+Description=video2robot intranet web workstation
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=lql
+WorkingDirectory=/home/lql/V_to_M/video2robot
+EnvironmentFile=-/home/lql/V_to_M/video2robot/.env
+Environment=CONDA_EXE=/home/lql/Miniconda/bin/conda
+ExecStart=/home/lql/V_to_M/video2robot/scripts/run_web.sh
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

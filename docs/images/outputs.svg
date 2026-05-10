@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="460" viewBox="0 0 1280 460" role="img" aria-labelledby="title desc">
+  <title id="title">video2robot 输出文件说明</title>
+  <desc id="desc">展示普通机器人动作文件、TWIST 简化格式和 CSV 导出文件。</desc>
+  <rect width="1280" height="460" fill="#f7f9fb"/>
+  <text x="48" y="58" font-family="Arial, sans-serif" font-size="30" font-weight="800" fill="#17202a">输出文件一览</text>
+  <text x="48" y="88" font-family="Arial, sans-serif" font-size="16" fill="#717b87">默认输出保留完整动作，同时生成适合 Unitree G1 / TWIST 控制接口的 23 DOF 简化版本。</text>
+  <g font-family="Arial, sans-serif">
+    <rect x="48" y="132" width="360" height="246" rx="14" fill="#fff" stroke="#dfe6ed"/>
+    <text x="78" y="174" font-size="22" font-weight="800" fill="#17202a">完整 G1 动作</text>
+    <text x="78" y="214" font-size="15" fill="#3d4652">robot_motion.csv</text>
+    <text x="78" y="244" font-size="15" fill="#3d4652">robot_motion_track_1.csv</text>
+    <rect x="78" y="278" width="150" height="38" rx="19" fill="#e8f0ff"/>
+    <text x="110" y="302" font-size="15" font-weight="800" fill="#2457b8">36 列</text>
+    <text x="78" y="344" font-size="14" fill="#717b87">root_pos(3) + root_rot(4) + 29 个关节</text>
+
+    <rect x="460" y="132" width="360" height="246" rx="14" fill="#fff" stroke="#dfe6ed"/>
+    <text x="490" y="174" font-size="22" font-weight="800" fill="#17202a">TWIST 简化动作</text>
+    <text x="490" y="214" font-size="15" fill="#3d4652">robot_motion_twist.csv</text>
+    <text x="490" y="244" font-size="15" fill="#3d4652">robot_motion_track_1_twist.csv</text>
+    <rect x="490" y="278" width="150" height="38" rx="19" fill="#e6f6ee"/>
+    <text x="522" y="302" font-size="15" font-weight="800" fill="#126044">30 列</text>
+    <text x="490" y="344" font-size="14" fill="#717b87">root_pos(3) + root_rot(4) + 23 个主体关节</text>
+
+    <rect x="872" y="132" width="360" height="246" rx="14" fill="#10231f"/>
+    <text x="902" y="174" font-size="22" font-weight="800" fill="#d9fff4">省略的关节</text>
+    <text x="902" y="218" font-size="15" fill="#d9fff4">left_wrist_roll / pitch / yaw</text>
+    <text x="902" y="250" font-size="15" fill="#d9fff4">right_wrist_roll / pitch / yaw</text>
+    <rect x="902" y="286" width="180" height="38" rx="19" fill="#d9fff4"/>
+    <text x="930" y="310" font-size="15" font-weight="800" fill="#10231f">29 DOF -> 23 DOF</text>
+    <text x="902" y="356" font-size="14" fill="#b8dacf">如果控制接口不需要手腕，优先使用 TWIST CSV。</text>
+  </g>
+</svg>

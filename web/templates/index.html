@@ -3,182 +3,172 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>video2robot</title>
-    <script src="https://cdn.tailwindcss.com"></script>
+    <title>video2robot Workstation</title>
     <link rel="stylesheet" href="/static/css/style.css">
 </head>
-<body class="bg-gray-50 min-h-screen">
-    <!-- Header -->
-    <header class="bg-white border-b border-gray-200">
-        <div class="max-w-screen-2xl mx-auto px-6 py-4">
-            <h1 class="text-xl font-semibold text-gray-900">video2robot</h1>
+<body>
+    <header class="topbar">
+        <div class="brand-lockup">
+            <div class="brand-mark">v2r</div>
+            <div>
+                <p class="eyebrow">内网工作站</p>
+                <h1>video2robot</h1>
+            </div>
+        </div>
+        <div class="topbar-actions">
+            <span id="queue-pill" class="status-pill">队列空闲</span>
+            <button id="btn-logout" class="ghost-button">退出</button>
         </div>
     </header>
 
-    <main class="max-w-screen-2xl mx-auto px-6 py-6">
-        <!-- 4-column Grid Layout -->
-        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
-            <!-- Left Column: New Project Form + Project List -->
-            <div class="lg:col-span-1 space-y-6">
-                <!-- New Project Form -->
-                <section id="new-project-form" class="bg-white rounded-lg border border-gray-200">
-                    <div class="px-4 py-3 border-b border-gray-200">
-                        <h2 class="font-medium text-gray-900">New Project</h2>
+    <main class="workspace">
+        <aside class="sidebar">
+            <section class="panel command-panel">
+                <div class="panel-header">
+                    <div>
+                        <p class="eyebrow">提交</p>
+                        <h2>新任务</h2>
                     </div>
-                    <div class="p-4 space-y-4">
-                        <!-- Mode Selection -->
-                        <div class="flex gap-4">
-                            <label class="flex items-center gap-2 cursor-pointer">
-                                <input type="radio" name="input-mode" value="prompt" checked class="text-gray-900">
-                                <span class="text-sm">Prompt</span>
+                </div>
+                <div class="panel-body stack">
+                    <div class="segmented" role="tablist">
+                        <label>
+                            <input type="radio" name="input-mode" value="upload" checked>
+                            <span>上传视频</span>
+                        </label>
+                        <label>
+                            <input type="radio" name="input-mode" value="prompt">
+                            <span>生成视频</span>
+                        </label>
+                    </div>
+
+                    <div id="upload-section" class="stack">
+                        <label class="field">
+                            <span>视频文件</span>
+                            <input type="file" id="input-video" accept="video/*">
+                        </label>
+                        <div id="upload-meter" class="meter hidden">
+                            <div id="upload-meter-fill"></div>
+                        </div>
+                        <p class="hint">支持 mp4、mov、avi、webm。文件会上传到这台工作站处理。</p>
+                    </div>
+
+                    <div id="prompt-section" class="stack hidden">
+                        <label class="check-row">
+                            <input type="checkbox" id="toggle-base-prompt" checked>
+                            <span>使用机器人友好的基础提示词</span>
+                        </label>
+                        <textarea id="base-prompt-text" readonly rows="6" class="readonly-box"></textarea>
+                        <label class="field">
+                            <span>动作描述</span>
+                            <textarea id="input-action" rows="7" placeholder="动作序列：人物向前走四步，然后稳定站立。"></textarea>
+                        </label>
+                        <div class="two-col">
+                            <label class="field">
+                                <span>模型</span>
+                                <select id="input-model"></select>
                             </label>
-                            <label class="flex items-center gap-2 cursor-pointer">
-                                <input type="radio" name="input-mode" value="upload" class="text-gray-900">
-                                <span class="text-sm">Upload</span>
+                            <label class="field">
+                                <span>时长</span>
+                                <select id="input-duration">
+                                    <option value="4">4s</option>
+                                    <option value="8" selected>8s</option>
+                                </select>
                             </label>
                         </div>
+                        <p id="provider-hint" class="hint"></p>
+                    </div>
 
-                        <!-- Prompt Input -->
-                        <div id="prompt-section">
-                            <!-- Base Prompt Toggle -->
-                            <div class="flex items-center gap-4 mb-2">
-                                <label class="flex items-center gap-2 cursor-pointer">
-                                    <input type="checkbox" id="toggle-base-prompt" class="rounded" checked>
-                                    <span class="text-sm text-gray-600">Base Prompt</span>
-                                </label>
-                                <label class="flex items-center gap-2 cursor-pointer">
-                                    <input type="checkbox" id="toggle-static-camera" class="rounded" checked disabled>
-                                    <span class="text-sm text-gray-600">Static Camera</span>
-                                </label>
-                            </div>
-                            <div id="base-prompt-display" class="hidden mb-3">
-                                <textarea id="base-prompt-text" readonly rows="12"
-                                    class="w-full px-3 py-2 border border-gray-200 rounded text-xs bg-gray-50 text-gray-500 cursor-not-allowed resize-none"></textarea>
-                            </div>
+                    <label class="field">
+                        <span>机器人类型</span>
+                        <select id="input-robot">
+                            <option value="unitree_g1">Unitree G1</option>
+                            <option value="unitree_h1" disabled>Unitree H1（即将支持）</option>
+                            <option value="booster_t1" disabled>Booster T1（即将支持）</option>
+                            <option value="fourier_n1" disabled>Fourier N1（即将支持）</option>
+                        </select>
+                    </label>
 
-                            <label class="block text-sm text-gray-600 mb-1">Action Description</label>
-                            <textarea id="input-action" rows="9"
-                                class="w-full px-3 py-2 border border-gray-300 rounded text-sm focus:outline-none focus:border-gray-500"
-                                placeholder="Action sequence:&#10;The subject walks forward with four steps."></textarea>
+                    <label class="check-row">
+                        <input type="checkbox" id="toggle-static-camera" checked>
+                        <span>静态相机</span>
+                    </label>
 
-                            <div class="mt-3 grid grid-cols-2 gap-2">
-                                <div>
-                                    <label class="block text-sm text-gray-600 mb-1">Model</label>
-                                    <select id="input-model" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
-                                        <optgroup label="Veo">
-                                            <option value="veo-3.1-fast">Veo 3.1 Fast</option>
-                                            <option value="veo-3.1">Veo 3.1</option>
-                                            <option value="veo-3.0-fast">Veo 3.0 Fast</option>
-                                            <option value="veo-3.0">Veo 3.0</option>
-                                            <option value="veo-2.0">Veo 2.0</option>
-                                        </optgroup>
-                                        <optgroup label="Sora">
-                                            <option value="sora">Sora</option>
-                                            <option value="sora-pro">Sora Pro</option>
-                                        </optgroup>
-                                    </select>
-                                </div>
-                                <div>
-                                    <label class="block text-sm text-gray-600 mb-1">Duration</label>
-                                    <select id="input-duration" class="w-full px-2 py-1.5 border border-gray-300 rounded text-sm">
-                                        <option value="4">4s</option>
-                                        <option value="8" selected>8s</option>
-                                    </select>
-                                </div>
-                            </div>
+                    <button id="btn-start-pipeline" class="primary-button">提交任务</button>
+                </div>
+            </section>
+
+            <section class="panel project-panel">
+                <div class="panel-header">
+                    <div>
+                        <p class="eyebrow">项目库</p>
+                        <h2>项目列表</h2>
+                    </div>
+                    <button id="btn-refresh-projects" class="icon-button" title="刷新">刷新</button>
+                </div>
+                <div id="project-list" class="project-list">
+                    <div class="empty-state">正在加载项目...</div>
+                </div>
+            </section>
+        </aside>
+
+        <section class="main-column">
+            <section id="project-detail" class="project-stage">
+                <div class="stage-toolbar">
+                    <div>
+                        <p class="eyebrow">当前项目</p>
+                        <h2 id="detail-title">请选择项目</h2>
+                    </div>
+                    <div class="stage-toolbar-right">
+                        <div id="detail-badges" class="badge-row"></div>
+                        <div id="detail-actions" class="action-row hidden">
+                            <button id="btn-extract-pose" class="secondary-button">提取姿态</button>
+                            <button id="btn-retarget" class="secondary-button">重定向</button>
+                            <button id="btn-export-csv" class="secondary-button">导出 CSV</button>
+                            <button id="btn-visualize" class="primary-button">可视化</button>
                         </div>
+                    </div>
+                </div>
+                <div id="detail-content" class="detail-content">
+                    <div class="empty-state empty-hero">从左侧选择项目，或提交一个新任务。</div>
+                </div>
+            </section>
 
-                        <!-- Upload Section -->
-                        <div id="upload-section" class="hidden">
-                            <label class="block text-sm text-gray-600 mb-1">Video File</label>
-                            <input type="file" id="input-video" accept="video/*"
-                                class="w-full px-3 py-2 border border-gray-300 rounded text-sm">
-                        </div>
-
-                        <!-- Robot Type -->
-                        <div>
-                            <label class="block text-sm text-gray-600 mb-1">Robot Type</label>
-                            <select id="input-robot" class="w-full px-3 py-2 border border-gray-300 rounded text-sm">
-                                <option value="unitree_g1">Unitree G1 (29 DOF)</option>
-                                <option value="unitree_h1" disabled>Unitree H1 (Coming Soon)</option>
-                                <option value="booster_t1" disabled>Booster T1 (Coming Soon)</option>
-                                <option value="fourier_n1" disabled>Fourier N1 (Coming Soon)</option>
-                            </select>
-                        </div>
-
-                        <button id="btn-start-pipeline"
-                            class="w-full py-2 bg-gray-900 text-white text-sm rounded hover:bg-gray-700 disabled:bg-gray-300">
-                            Start Pipeline
-                        </button>
+            <div class="workbench-grid">
+                <section id="visualization" class="panel hidden">
+                    <div class="panel-header">
+                        <h2>3D 可视化</h2>
+                        <button id="btn-close-viser" class="ghost-button">关闭</button>
+                    </div>
+                    <div class="viser-wrap">
+                        <iframe id="viser-frame" title="video2robot visualization" src="about:blank"></iframe>
+                        <div id="viser-loading" class="viser-loading hidden">正在启动可视化服务...</div>
                     </div>
                 </section>
 
-                <!-- Project List -->
-                <section class="bg-white rounded-lg border border-gray-200">
-                    <div class="px-4 py-3 border-b border-gray-200">
-                        <h2 class="font-medium text-gray-900">Projects</h2>
-                    </div>
-                    <div id="project-list" class="divide-y divide-gray-100 max-h-96 overflow-y-auto">
-                        <div class="px-4 py-8 text-center text-gray-500 text-sm">
-                            Loading...
+                <aside class="right-rail">
+                    <section id="task-status" class="panel">
+                        <div class="panel-header">
+                            <h2>队列与进度</h2>
                         </div>
-                    </div>
-                </section>
+                        <div id="task-content" class="panel-body compact-panel-body">
+                            <div class="empty-state">当前没有运行中的任务。</div>
+                        </div>
+                    </section>
+
+                    <section id="downloads" class="panel">
+                        <div class="panel-header">
+                            <h2>下载文件</h2>
+                        </div>
+                        <div id="download-content" class="panel-body compact-panel-body">
+                            <div class="empty-state">选择项目后查看输出文件。</div>
+                        </div>
+                    </section>
+                </aside>
             </div>
-
-            <!-- Right Columns: Project Detail + Task + Visualization -->
-            <div class="lg:col-span-3 space-y-6">
-                <!-- Project Detail -->
-                <section id="project-detail" class="bg-white rounded-lg border border-gray-200">
-                    <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
-                        <div class="flex items-center gap-4">
-                            <h2 id="detail-title" class="font-medium text-gray-900">Select Project</h2>
-                            <div id="detail-badges" class="flex gap-1"></div>
-                        </div>
-                        <div id="detail-actions" class="flex gap-2 hidden">
-                            <button id="btn-extract-pose" class="px-3 py-1.5 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50">
-                                Extract Pose
-                            </button>
-                            <button id="btn-retarget" class="px-3 py-1.5 text-sm border border-gray-300 rounded hover:bg-gray-50 disabled:opacity-50">
-                                Retarget
-                            </button>
-                            <button id="btn-visualize" class="px-3 py-1.5 text-sm bg-gray-900 text-white rounded hover:bg-gray-700 disabled:opacity-50">
-                                Visualize
-                            </button>
-                        </div>
-                    </div>
-                    <div id="detail-content" class="p-4">
-                        <p class="text-gray-500 text-sm">Select a project from the left</p>
-                    </div>
-                </section>
-
-                <!-- Task Status -->
-                <section id="task-status" class="bg-white rounded-lg border border-gray-200 hidden">
-                    <div class="px-4 py-3 border-b border-gray-200">
-                        <h2 class="font-medium text-gray-900">Progress</h2>
-                    </div>
-                    <div id="task-content" class="p-4">
-                        <!-- Task items will be added here -->
-                    </div>
-                </section>
-
-                <!-- Visualization -->
-                <section id="visualization" class="bg-white rounded-lg border border-gray-200 hidden">
-                    <div class="px-4 py-3 border-b border-gray-200 flex items-center justify-between">
-                        <h2 class="font-medium text-gray-900">3D Visualization</h2>
-                        <button id="btn-close-viser" class="text-sm text-gray-500 hover:text-gray-700">Close</button>
-                    </div>
-                    <div class="relative" style="height: 600px;">
-                        <iframe id="viser-frame" class="w-full h-full border-0" src="about:blank"></iframe>
-                        <div id="viser-loading" class="absolute inset-0 flex items-center justify-center bg-gray-100">
-                            <span class="text-gray-500">Starting viser server...</span>
-                        </div>
-                    </div>
-                </section>
-            </div>
-        </div>
+        </section>
     </main>
 
-    <script src="/static/js/main.js?v=7"></script>
+    <script src="/static/js/main.js?v=9"></script>
 </body>
 </html>
